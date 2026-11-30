@@ -1,0 +1,6 @@
+-r requirements.txt
+icmplib==3.0.3
+pick==1.0.0
+PyYAML==6.0.1
+routeros==0.1.1
+wgconfig==1.0.1

@@ -3,7 +3,7 @@ import json
 from requests_toolbelt.adapters import host_header_ssl
 import urllib3
 import subprocess
-import urllib.parse
+from pathlib import Path
 
 # PIA uses the CN attribute for certificates they issue themselves.
 # This will be deprecated by urllib3 at some point in the future, and generates a warning (that we ignore).
@@ -21,7 +21,8 @@ class piawg:
         self.connection = None
 
     def get_server_list(self):
-        r = requests.get('https://serverlist.piaservers.net/vpninfo/servers/v4')
+        r = requests.get('https://serverlist.piaservers.net/vpninfo/servers/v6', timeout=30)
+        r.raise_for_status()
         # Only process first line of response, there's some base64 data at the end we're ignoring
         data = json.loads(r.text.splitlines()[0])
         for server in data['regions']:
@@ -46,23 +47,29 @@ class piawg:
         return True
 
     def generate_keys(self):
-        self.privatekey = subprocess.run(['wg', 'genkey'], stdout=subprocess.PIPE, encoding="utf-8").stdout.strip()
+        self.privatekey = subprocess.run(['wg', 'genkey'], stdout=subprocess.PIPE, encoding="utf-8", check=True).stdout.strip()
         self.publickey = subprocess.run(['wg', 'pubkey'], input=self.privatekey, stdout=subprocess.PIPE,
-                                        encoding="utf-8").stdout.strip()
+                                        encoding="utf-8", check=True).stdout.strip()
 
     def addkey(self):
-        # Get common name and IP address for wireguard endpoint in region
-        cn = self.server_list[self.region]['servers']['wg'][0]['cn']
-        ip = self.server_list[self.region]['servers']['wg'][0]['ip']
-
         s = requests.Session()
         s.mount('https://', host_header_ssl.HostHeaderSSLAdapter())
-        s.verify = 'ca.rsa.4096.crt'
+        s.verify = str(Path(__file__).resolve().parent / 'ca.rsa.4096.crt')
 
-        r = s.get("https://{}:1337/addKey?pt={}&pubkey={}".format(ip, urllib.parse.quote(self.token),
-                                                                  urllib.parse.quote(self.publickey)), headers={"Host": cn})
-        if r.status_code == 200 and r.json()['status'] == 'OK':
-            self.connection = r.json()
-            return True, r.content
-        else:
-            return False, r.content
+        for server in self.server_list[self.region]['servers']['wg']:
+            try:
+                r = s.get(
+                    'https://{}:1337/addKey'.format(server['ip']),
+                    params={'pt': self.token, 'pubkey': self.publickey},
+                    headers={'Host': server['cn']}, timeout=15,
+                )
+                r.raise_for_status()
+                data = r.json()
+                if data.get('status') == 'OK':
+                    data['server_ip'] = server['ip']
+                    self.connection = data
+                    return True, None
+            except (requests.RequestException, ValueError):
+                # Do not log exceptions: request URLs can contain the token.
+                continue
+        return False, 'No WireGuard server in the selected region accepted the key.'

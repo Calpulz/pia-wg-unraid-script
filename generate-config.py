@@ -1,20 +1,10 @@
 #!/usr/bin/env python
 
 from piawg import piawg
-from datetime import datetime
-from wgconfig import WGConfig
-import argparse, os, sys, subprocess
+import argparse, os, sys
 
 # comment to debug
 sys.tracebacklimit = 0
-
-def generate_public_key(private_key):
-    """Generate a WireGuard public key from a private key."""
-    process = subprocess.Popen(['wg', 'pubkey'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    stdout, stderr = process.communicate(input=private_key.encode())
-    if process.returncode != 0:
-        raise Exception(f"Failed to generate public key: {stderr.decode().strip()}")
-    return stdout.decode().strip()
 
 def main():
     pia = piawg()
@@ -58,6 +48,12 @@ def main():
 
     # Build config
     config_name = args.config
+    if os.path.basename(config_name) != config_name or config_name in ('.', '..'):
+        parser.error('--config must be a file name, not a path')
+    # Validate all required data before opening either output file.
+    for field in ('peer_ip', 'dns_servers', 'server_key', 'server_ip', 'server_port'):
+        if not pia.connection.get(field):
+            raise ValueError(f'PIA response is missing {field}')
     config_file = f"{config_name}.conf"
 
     # Ensure the config directory exists
@@ -68,19 +64,9 @@ def main():
     # Combine the config directory and config file name
     config_path = os.path.join(config_dir, config_file)
 
-    wgc = WGConfig(config_path)
-    wgc.add_attr(None, 'Address', pia.connection['peer_ip'])
-    wgc.add_attr(None, 'PrivateKey', pia.privatekey)
-    for dns_server in pia.connection['dns_servers'][0:2]:
-        wgc.add_attr(None, 'DNS', dns_server)
-    peer = pia.connection['server_key']
-    wgc.add_peer(peer, '# ' + pia.region)
-    wgc.add_attr(peer, 'Endpoint', pia.connection['server_ip'] + ':1337')
-    wgc.add_attr(peer, 'AllowedIPs', '0.0.0.0/0')
-    wgc.add_attr(peer, 'PersistentKeepalive', '25')
-
     # Add the comments under [Interface] and [Peer]
     with open(config_path, 'w') as config_file:
+        os.chmod(config_path, 0o600)
         config_file.write("[Interface]\n")
         config_file.write("#\n")
         config_file.write(f"PrivateKey = {pia.privatekey}\n")
@@ -89,14 +75,14 @@ def main():
         config_file.write("[Peer]\n")
         config_file.write("#\n")
         config_file.write(f"PublicKey = {pia.connection['server_key']}\n")
-        config_file.write(f"Endpoint = {pia.connection['server_ip']}:1337\n")
+        config_file.write(f"Endpoint = {pia.connection['server_ip']}:{pia.connection['server_port']}\n")
         config_file.write("AllowedIPs = 0.0.0.0/0\n")
         config_file.write("PersistentKeepalive = 25\n")
 
     print(f"Wireguard configuration saved to {config_path}")
 
     # Generate the public key for the .cfg file from the private key
-    public_key_cfg = generate_public_key(pia.privatekey)
+    public_key_cfg = pia.publickey
 
     # Generate the .cfg file with the same name as the config
     cfg_file_path = os.path.join(config_dir, f"{config_name}.cfg")

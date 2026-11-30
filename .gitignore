@@ -1,5 +1,6 @@
 
 venv/
+.test-venv/
 __pycache__/
 PIA-*
 *.yaml

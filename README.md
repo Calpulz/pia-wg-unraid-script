@@ -13,12 +13,8 @@ This has been modified to work with UNRAID OS though the UserScripts Plugin. Wir
 
 ## REQUIREMENTS
 
-- **THIS WILL ONLY WORK IN UNRAID OS**
-- UserScripts plugin by	Andrew Zawadzki **MUST** be installed
-- NerdTools plugin by UnRAIDES **MUST** be installed with the following enabled:
-     - python-pip
-     - python-setuptools
-     - python3
+- Unraid OS and the User Scripts plugin.
+- `git`, `python3` with virtual environment support, `pip`, and the `wg` command. Depending on your Unraid installation, additional packages or a package plugin may be needed.
 
 ## INSTRUCTIONS
 - In the UNRAID WebGUI, go to Settings>UserScripts>ADD NEW SCRIPT
@@ -51,7 +47,17 @@ python generate-config.py --region "REGION" --username "USERNAME" --password "PA
 - **UNRAID OS will then add extra configuration to the config files that were generated that is needed for the tunnel to function!**
 - Now you can enable the tunnel.
 - Simply change any dockers to use this new network for them to use the PIA VPN.
-- It is suggested that you add your prefered DNS into the Extra Parameters for each docker using this tunnel to avoid DNS leaks. For example: --dns=8.8.8.8
+- Configure DNS for each Docker container and verify both its public IP and DNS using the [Unraid VPN guide](https://docs.unraid.net/unraid-os/system-administration/secure-your-server/secure-your-outgoing-comms/).
+
+Credentials in User Scripts and command-line arguments can be visible to users with sufficient access to the server. Restrict access to the script. The script overwrites files with the chosen name; back them up before regenerating an existing tunnel. It creates a new key and does not activate or verify the tunnel.
+
+Regions are fetched from PIA at runtime, so names and availability can change. This generator does not configure port forwarding or IPv6 routing. A PIA account and a live connection are required to verify a generated tunnel.
+
+The generated Unraid metadata currently assumes the assigned IPv4 address belongs to a /24 network. Verify the settings in VPN Manager after generation, particularly if PIA changes its addressing.
+
+## RouterOS
+
+`configure-ros.py` is a legacy upstream utility and is not part of the Unraid workflow. To use it, install `requirements-routeros.txt` separately. Its current compatibility with RouterOS has not been verified.
 
 ## Configuration
 All configuration is done inside the UNRAID UserScript by editing the following line:
@@ -62,56 +68,11 @@ python generate-config.py --region "REGION" --username "USERNAME" --password "PA
 
 ```
 Arguments:
-  --region "REGION"          **Allowed values are** AU Adelaide, AU Brisbane, AU
-                             Melbourne, AU Perth, AU Sydney, Albania, Algeria,
-                             Andorra, Argentina, Armenia, Australia Streaming
-                             Optimized, Austria, Bahamas, Bangladesh, Belgium,
-                             Bolivia, Bosnia and Herzegovina, Brazil, Bulgaria, CA
-                             Montreal, CA Ontario, CA Ontario Streaming Optimized,
-                             CA Toronto, CA Vancouver, Cambodia, Chile, China,
-                             Colombia, Costa Rica, Croatia, Cyprus, Czech Republic,
-                             DE Berlin, DE Frankfurt, DE Germany Streaming
-                             Optimized, DK Copenhagen, DK Streaming Optimized, ES
-                             Madrid, ES Valencia, Ecuador, Egypt, Estonia, FI
-                             Helsinki, FI Streaming Optimized, France, Georgia,
-                             Greece, Greenland, Guatemala, Hong Kong, Hungary, IT
-                             Milano, IT Streaming Optimized, Iceland, India,
-                             Indonesia, Ireland, Isle of Man, Israel, JP Streaming
-                             Optimized, JP Tokyo, Kazakhstan, Latvia,
-                             Liechtenstein, Lithuania, Luxembourg, Macao, Malaysia,
-                             Malta, Mexico, Moldova, Monaco, Mongolia, Montenegro,
-                             Morocco, NL Netherlands Streaming Optimized, Nepal,
-                             Netherlands, New Zealand, Nigeria, North Macedonia,
-                             Norway, Panama, Peru, Philippines, Poland, Portugal,
-                             Qatar, Romania, SE Stockholm, SE Streaming Optimized,
-                             Saudi Arabia, Serbia, Singapore, Slovakia, Slovenia,
-                             South Africa, South Korea, Sri Lanka, Switzerland,
-                             Taiwan, Turkey, UK London, UK Manchester, UK
-                             Southampton, UK Streaming Optimized, US Alabama, US
-                             Alaska, US Arkansas, US Atlanta, US Baltimore, US
-                             California, US Chicago, US Connecticut, US Denver, US
-                             East, US East Streaming Optimized, US Florida, US
-                             Honolulu, US Houston, US Idaho, US Indiana, US Iowa,
-                             US Kansas, US Kentucky, US Las Vegas, US Louisiana, US
-                             Maine, US Massachusetts, US Michigan, US Minnesota, US
-                             Mississippi, US Missouri, US Montana, US Nebraska, US
-                             New Hampshire, US New Mexico, US New York, US North
-                             Carolina, US North Dakota, US Ohio, US Oklahoma, US
-                             Oregon, US Pennsylvania, US Rhode Island, US Salt Lake
-                             City, US Seattle, US Silicon Valley, US South
-                             Carolina, US South Dakota, US Tennessee, US Texas, US
-                             Vermont, US Virginia, US Washington DC, US West, US
-                             West Streaming Optimized, US West Virginia, US
-                             Wilmington, US Wisconsin, US Wyoming, Ukraine, United
-                             Arab Emirates, Uruguay, Venezuela, Vietnam
-
+  --region "REGION"          Region name from PIA's current server list
   --username "USERNAME"      PIA account username
-
   --password "PASSWORD"      PIA account password
-
-  --config "CONFIGNAME"      Name of the generated config files. Make sure no other config exists with this name. E.G wg0, wg1, wg2
-
-  --config-dir "DIRECTORY"   Directory where config files will be generated. Default is /etc/wireguard
+  --config "CONFIGNAME"      Output name, e.g. wg1 (without extension)
+  --config-dir "DIRECTORY"   Output directory (default: current directory)
 ```
 ## Example
 ```

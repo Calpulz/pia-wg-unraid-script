@@ -1,4 +1,4 @@
-certifi==2022.6.15
+certifi>=2025.1.31
 charset-normalizer==2.0.12
 icmplib==3.0.3
 idna==3.3

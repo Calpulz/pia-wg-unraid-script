@@ -31,24 +31,19 @@ class piawg:
         self.region = region_name
 
     def get_token(self, username, password):
-        # Get common name and IP address for metadata endpoint in region
-        meta_cn = self.server_list[self.region]['servers']['meta'][0]['cn']
-        meta_ip = self.server_list[self.region]['servers']['meta'][0]['ip']
-
-        # Some tricks to verify PIA certificate, even though we're sending requests to an IP and not a proper domain
-        # https://toolbelt.readthedocs.io/en/latest/adapters.html#requests_toolbelt.adapters.host_header_ssl.HostHeaderSSLAdapter
-        s = requests.Session()
-        s.mount('https://', host_header_ssl.HostHeaderSSLAdapter())
-        s.verify = 'ca.rsa.4096.crt'
-
-        r = s.get("https://{}/authv3/generateToken".format(meta_ip), headers={"Host": meta_cn},
-                  auth=(username, password))
-        data = r.json()
-        if r.status_code == 200 and data['status'] == 'OK':
-            self.token = data['token']
-            return True
-        else:
+        # Use PIA's central token API; regional metadata servers may no longer
+        # present certificates issued by PIA's WireGuard CA.
+        r = requests.post(
+            'https://www.privateinternetaccess.com/api/client/v2/token',
+            files={'username': (None, username), 'password': (None, password)},
+            timeout=30,
+        )
+        r.raise_for_status()
+        token = r.json().get('token')
+        if not token:
             return False
+        self.token = token
+        return True
 
     def generate_keys(self):
         self.privatekey = subprocess.run(['wg', 'genkey'], stdout=subprocess.PIPE, encoding="utf-8").stdout.strip()

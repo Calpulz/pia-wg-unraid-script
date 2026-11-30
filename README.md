@@ -25,22 +25,25 @@ This has been modified to work with UNRAID OS though the UserScripts Plugin. Wir
 - Name the Script. Example: "PIA Config Generator"
 - Click the small cog by this new script and click "EDIT SCRIPT"
 - Copy and paste the script below
-```
+```bash
 #!/bin/bash
-git clone https://github.com/Calpulz/pia-wg-unraid-script.git
-cd pia-wg-unraid-script
+set -euo pipefail
+umask 077
 
+workdir="$(mktemp -d /tmp/pia-wg-unraid.XXXXXX)"
+trap 'rm -rf -- "$workdir"' EXIT
+
+git clone https://github.com/Calpulz/pia-wg-unraid-script.git "$workdir/repo"
+cd "$workdir/repo"
 
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
 python generate-config.py --region "REGION" --username "USERNAME" --password "PASSWORD" --config "CONFIGNAME" --config-dir "/etc/wireguard"
-
-cd ..
-rm -rf "pia-wg-unraid-script"
 ```
-- The above script will pull this repo, setup and start the Python Virtual Enviroment, run the Configuration Generation Script and then clean up the Virtual Enviroment.
+- The script clones a fresh copy into a temporary directory, stops if a command fails, and cleans up its temporary files on exit.
+- Back up existing WireGuard configuration files before using an existing config name; the generator can overwrite them.
 - After the script has run, 2 config files will have been generated in the output directory. For Example, wg1.conf and wg1.cfg.
 - **NEXT IS IMPORTANT**
 - In the UNRAID WebGUI go to Settings>VPN Manager

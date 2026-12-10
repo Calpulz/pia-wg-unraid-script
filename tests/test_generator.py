@@ -50,6 +50,40 @@ class GeneratorTests(unittest.TestCase):
             metadata = (Path(directory) / 'wg1.cfg').read_text()
         self.assertIn('Endpoint = 192.0.2.2:4567', config)
         self.assertIn('PublicKey:0="public"', metadata)
+        self.assertNotIn('DNS =', config)
+        self.assertIn('Table=off', config)
+        self.assertIn('PostUp=ip -4 route replace default dev wg1 table 201', config)
+        self.assertIn('PostDown=ip -4 route replace unreachable default table 201', config)
+        self.assertEqual(config.count('#PIA'), 2)
+
+    def test_invalid_tunnel_names_are_rejected_before_key_generation(self):
+        spec = importlib.util.spec_from_file_location('generator_invalid', Path(__file__).resolve().parents[1] / 'generate-config.py')
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        for name in ('wg01', 'wg56', '../wg1', 'wg1;echo'):
+            client = Mock()
+            client.server_list = {'Netherlands': {'servers': {'wg': [{}]}}}
+            args = ['generate-config.py', '--region', 'Netherlands', '--username', 'u',
+                    '--password', 'p', '--config', name]
+            with self.subTest(name=name), patch.object(generator, 'piawg', return_value=client), patch.object(sys, 'argv', args):
+                with self.assertRaises(SystemExit):
+                    generator.main()
+            client.generate_keys.assert_not_called()
+
+    def test_active_unraid_interface_is_not_overwritten(self):
+        spec = importlib.util.spec_from_file_location('generator_active', Path(__file__).resolve().parents[1] / 'generate-config.py')
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        client = Mock()
+        client.server_list = {'Netherlands': {'servers': {'wg': [{}]}}}
+        args = ['generate-config.py', '--region', 'Netherlands', '--username', 'u',
+                '--password', 'p', '--config', 'wg1', '--config-dir', '/etc/wireguard']
+        with patch.object(generator, 'piawg', return_value=client), patch.object(sys, 'argv', args), \
+                patch.object(generator.os.path, 'realpath', return_value='/etc/wireguard'), \
+                patch.object(generator.subprocess, 'run', return_value=Mock(stdout='wg0 wg1')):
+            with self.assertRaises(SystemExit):
+                generator.main()
+        client.generate_keys.assert_not_called()
 
 
 if __name__ == '__main__':

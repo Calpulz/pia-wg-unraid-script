@@ -39,17 +39,19 @@ python -m pip install -r requirements.txt
 python generate-config.py --region "REGION" --username "USERNAME" --password "PASSWORD" --config "CONFIGNAME" --config-dir "/etc/wireguard"
 ```
 - The script clones a fresh copy into a temporary directory, stops if a command fails, and cleans up its temporary files on exit.
-- Back up existing WireGuard configuration files before using an existing config name; the generator can overwrite them.
+- Stop the target tunnel first. The generator refuses to overwrite an active tunnel in Unraid's WireGuard directory. Back up the existing configuration before regenerating it.
 - After the script has run, 2 config files will have been generated in the output directory. For Example, wg1.conf and wg1.cfg.
 - **NEXT IS IMPORTANT**
 - In the UNRAID WebGUI go to Settings>VPN Manager
-- You should now see the new tunnel. Before you activate the tunnel you must add names to "Local Name" and "Peer Name" and then click "APPLY".
+- You should now see the new tunnel with "PIA" as its local and peer names. Click "APPLY" before activating it so Unraid can create the Docker network and its routing rules.
 - **UNRAID OS will then add extra configuration to the config files that were generated that is needed for the tunnel to function!**
 - Now you can enable the tunnel.
 - Simply change any dockers to use this new network for them to use the PIA VPN.
-- Configure DNS for each Docker container and verify both its public IP and DNS using the [Unraid VPN guide](https://docs.unraid.net/unraid-os/system-administration/secure-your-server/secure-your-outgoing-comms/).
+- Configure DNS for each Docker container and verify both its public IP and DNS using the [Unraid VPN guide](https://docs.unraid.net/unraid-os/system-administration/secure-your-server/secure-your-outgoing-comms/). The generator does not set host DNS: Unraid may not have the `resolvconf` program required by `wg-quick` for a `DNS` line.
 
 Credentials in User Scripts and command-line arguments can be visible to users with sufficient access to the server. Restrict access to the script. The script overwrites files with the chosen name; back them up before regenerating an existing tunnel. It creates a new key and does not activate or verify the tunnel.
+
+The generated config uses `Table=off` to avoid changing the host's default route. Its hooks update Unraid's Docker routing table for the chosen interface (for example, table 201 for `wg1`) when the tunnel starts and stops. Check the settings after applying them in VPN Manager, as Unraid versions may rewrite the config. A successful login and key registration do not prove that the VPN server completed a WireGuard handshake: verify the handshake and container traffic after activation. Test leak protection separately; these hooks alone do not guarantee a kill switch for every failure mode.
 
 Regions are fetched from PIA at runtime, so names and availability can change. This generator does not configure port forwarding or IPv6 routing. A PIA account and a live connection are required to verify a generated tunnel.
 
@@ -71,7 +73,7 @@ Arguments:
   --region "REGION"          Region name from PIA's current server list
   --username "USERNAME"      PIA account username
   --password "PASSWORD"      PIA account password
-  --config "CONFIGNAME"      Output name, e.g. wg1 (without extension)
+  --config "CONFIGNAME"      Unraid interface name, e.g. wg1 (wg0 through wg55)
   --config-dir "DIRECTORY"   Output directory (default: current directory)
 ```
 ## Example
